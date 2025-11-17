@@ -30,10 +30,23 @@ build_xloader() {
   make ARCH=arm CROSS_COMPILE=$TOOLCHAIN_PREFIX distclean 2>/dev/null || true
 
   if [ "$GENERATION" = "gen2" ]; then
-    echo "[→] Configuring x-loader for Gen 2 (j49-usb-loader)..."
+    echo "[→] Configuring x-loader for Gen 2 (j49-usb-loader)..." 
+    if [ -f "lib/board.c.gen2" ]; then
+      echo "Reverting Gen1 patch..."
+      cp lib/board.c lib/board.c.bak
+      cp lib/board.c.gen2 lib/board.c
+      rm lib/board.c.gen2
+    fi
     make ARCH=arm CROSS_COMPILE=$TOOLCHAIN_PREFIX j49-usb-loader_config
   else
     echo "[→] Configuring x-loader for Gen 1 (Diamond)..."
+    if [ -f "lib/board.c.gen2" ]; then
+      echo "X-Loader already patched..."
+    else
+      cp lib/board.c lib/board.c.gen2
+      sed -i '/^[[:space:]]*puts("Images exhausted\\n");[[:space:]]*$/i\        do_usb();' lib/board.c # force x-loader to load usb when it fails to load anything else (instead of hang)
+      make ARCH=arm CROSS_COMPILE=$TOOLCHAIN_PREFIX diamond-usb-loader_config
+    fi
     make ARCH=arm CROSS_COMPILE=$TOOLCHAIN_PREFIX diamond_config
   fi
 
